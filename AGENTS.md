@@ -15,7 +15,7 @@ npm workspaces, TypeScript (ESM, `nodenext`), Node >= 20.
 | `packages/core/src/store.ts` | `WikiStore`: wiki repository layout, `publish` / `remove` (one read-plan-push loop with retry), `listPackages`, `loadPackage`. |
 | `packages/core/src/release.ts` | `publishRelease`: tag → previous tag → notes → record → store. `findPreviousTag`, `listPackageTags`, `listTagPrefixes`, `proposeVersion`. |
 | `packages/core/src/wikiname.ts` | Wiki page title ↔ git file name encoding (space → `-`, `-` → `%2D`, …). |
-| `packages/cli` | CLI (`notes`, `publish`, `backfill`), bundled with esbuild to `dist/cli.js`. |
+| `packages/cli` | CLI (`notes`, `publish`, `backfill`, `--version`), published to npm as `ado-releases`. `scripts/build.mjs` bundles it with core into one file `dist/cli.js` (no runtime dependencies, so core stays a dev dependency) and compiles in the version from its `package.json`. The repository root is the private `ado-releases-monorepo`; don't give it the CLI's name. |
 | `packages/task` | Azure Pipelines task `PublishRelease@1`. It reads `INPUT_*` and `ENDPOINT_AUTH_SYSTEMVSSCONNECTION` directly; there is no `azure-pipelines-task-lib` at runtime. Bundled as CommonJS to `dist/PublishReleaseV1` by `scripts/build.mjs`. |
 | `packages/hub` | The "Releases" repo hub: React 19, `azure-devops-extension-sdk` 5 (host services declared locally in `src/sdk.ts`), `marked` + `DOMPurify`. Views in `src/views`, UI-independent logic in `src/model.ts` and `src/settings.ts`. Bundled as one IIFE to `dist/releases.{html,js,css}` by `scripts/build.mjs`; packaged as `hub/` in the vsix. |
 | `images/` | `icon.svg` is the source of the icons. `extension-icon.png` (128 px, Marketplace and extension list) and `packages/task/icon.png` (32 px, task assistant) are rendered from it, e.g. with `@resvg/resvg-js`. Re-render both when the SVG changes. `screenshots/` holds the Marketplace screenshots (manifest `screenshots`, also shown in the README via absolute raw URLs), taken in a demo project; retake them when the UI they show changes. |
@@ -32,10 +32,10 @@ npm test            # vitest; core and task
 npm run build       # core (tsc) before cli, task and hub (esbuild); the order comes from the workspaces list
 (cd packages/hub && node scripts/build.mjs --dev)   # unminified hub with inline source maps
 npx tfx-cli@0.24.2 extension create --manifest-globs vss-extension.json   # needs file(1)
-node scripts/version.mjs set X.Y.Z   # extension + task version together; `check [vX.Y.Z]` in CI/publish
+node scripts/version.mjs set X.Y.Z   # extension, task and CLI version together; `check [vX.Y.Z]` in CI/publish
 ```
 
-Releases (steps and one-time setup in `CONTRIBUTING.md`): publishing a GitHub release `vX.Y.Z` runs `.github/workflows/publish.yml` (Marketplace trusted publishing: GitHub OIDC token exchanged for a short-lived publisher credential, passed to `tfx` as a PAT; environment `marketplace`, no stored secret). Never change only one of the two versions: agents only fetch a task whose version increased.
+Releases (steps and one-time setup in `CONTRIBUTING.md`): publishing a GitHub release `vX.Y.Z` runs `.github/workflows/publish.yml` (Marketplace trusted publishing: GitHub OIDC token exchanged for a short-lived publisher credential, passed to `tfx` as a PAT; environment `marketplace`, no stored secret). Never change only one of the versions: agents only fetch a task whose version increased, and the npm job publishes the CLI with the tag's version. Production releases also publish the CLI to npm (job `npm`, environment `npm`, npm trusted publishing); npm never accepts the same version twice.
 
 **Before a release is created** (when asked to prepare, propose or cut a release, or to merge the last PR before one): make sure `main` already carries the release version. `node scripts/version.mjs check vX.Y.Z` must pass on `main`; if it does not, open a `chore: release X.Y.Z` PR with `node scripts/version.mjs set X.Y.Z` first, or include the bump in the PR that is merged last. `publish.yml` refuses a tag that differs from the versions, and the tag of a failed release must be deleted and created again on the bumped commit.
 

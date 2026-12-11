@@ -6,6 +6,8 @@
  *   ado-releases publish --org <url> --project <p> --repository <r> --tag <t> [options]
  *   ado-releases backfill --org <url> --project <p> --repository <r> --prefix <tag prefix> [options]
  *
+ *   ado-releases --version
+ *
  * Authentication: ADO_TOKEN (Bearer, e.g. Entra or System.AccessToken) or ADO_PAT (personal access token).
  */
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -21,10 +23,15 @@ import {
   WikiStore,
 } from '@ado-releases/core';
 
+/** Version of the package, compiled in by scripts/build.mjs. */
+declare const __CLI_VERSION__: string;
+const VERSION = typeof __CLI_VERSION__ === 'string' ? __CLI_VERSION__ : 'dev';
+
 const USAGE = `Usage:
   ado-releases notes    --org URL --project P --repository R --tag T [--previous-tag T] [--path P]
   ado-releases publish  --org URL --project P --repository R --tag T [options]
   ado-releases backfill --org URL --project P --repository R --prefix PREFIX [options]
+  ado-releases --version
 
 Generate GitHub-style release notes for Azure DevOps tags and publish them to a project wiki
 (release pages + Renovate-compatible releases.json).
@@ -70,6 +77,10 @@ async function main(): Promise<void> {
   const [command, ...rest] = process.argv.slice(2);
   if (!command || command === '-h' || command === '--help') {
     process.stdout.write(USAGE);
+    return;
+  }
+  if (command === '-v' || command === '--version') {
+    process.stdout.write(`${VERSION}\n`);
     return;
   }
   const { values } = parseArgs({

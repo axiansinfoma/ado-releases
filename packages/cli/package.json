@@ -1,18 +1,42 @@
 {
-  "name": "@ado-releases/cli",
-  "version": "0.1.0",
-  "description": "Command line for ado-releases: generate notes, publish and backfill releases to an Azure DevOps wiki.",
+  "name": "ado-releases",
+  "version": "1.1.0",
+  "description": "Command line for Releases for Azure DevOps: generate release notes from pull requests and publish GitHub-style releases to an Azure DevOps project wiki.",
   "license": "MPL-2.0",
+  "keywords": [
+    "azure-devops",
+    "releases",
+    "release-notes",
+    "changelog",
+    "wiki",
+    "renovate"
+  ],
+  "homepage": "https://github.com/axiansinfoma/ado-releases#cli",
+  "bugs": "https://github.com/axiansinfoma/ado-releases/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/axiansinfoma/ado-releases.git",
+    "directory": "packages/cli"
+  },
   "type": "module",
   "bin": {
     "ado-releases": "dist/cli.js"
   },
-  "files": ["dist"],
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
-    "build": "esbuild src/cli.ts --bundle --platform=node --target=node20 --format=esm --outfile=dist/cli.js --banner:js=\"#!/usr/bin/env node\"",
+    "build": "node scripts/build.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
-  "dependencies": {
+  "devDependencies": {
     "@ado-releases/core": "0.1.0"
   }
 }

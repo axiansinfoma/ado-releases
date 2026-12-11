@@ -1,8 +1,10 @@
 name: Publish
 
-# Publishes the extension to the Visual Studio Marketplace. Two channels:
+# Publishes the extension to the Visual Studio Marketplace and, for production releases, the CLI to
+# npm (job "npm"). Two extension channels:
 # - production "ado-releases": a published GitHub release vX.Y.Z. The tag must equal the version in
-#   vss-extension.json and packages/task/task.json (set both with `node scripts/version.mjs set X.Y.Z`).
+#   vss-extension.json, packages/task/task.json and packages/cli/package.json (set all three with
+#   `node scripts/version.mjs set X.Y.Z`).
 # - dev "ado-releases-dev" (private, own task id, see scripts/dev-manifest.mjs): every push to main and
 #   every GitHub pre-release, version 0.0.<run number>. Share it with organizations once by hand under
 #   Manage publisher: trusted publishing credentials can only upload and update (sharing returns 403).
@@ -14,6 +16,11 @@ name: Publish
 # the publisher for this repository, workflow publish.yml and environment "marketplace".
 # Sharing of a private extension with organizations is done once in the Marketplace and kept
 # across updates.
+#
+# The CLI (npm package "ado-releases") uses npm trusted publishing the same way: npm exchanges the
+# GitHub OIDC token itself and adds a provenance attestation. Setup (CONTRIBUTING.md "Releasing"):
+# a trusted publisher on the package for this repository, workflow publish.yml, environment "npm",
+# allowed action "npm publish".
 
 on:
   release:
@@ -166,3 +173,49 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "${GITHUB_REF_NAME}" "${{ steps.package.outputs.vsix }}" --clobber
+
+  npm:
+    name: Publish the CLI to npm
+    # production releases only; pre-releases go to the dev extension, not to npm
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # trusted publishing needs npm 11.5.1 or later (Node 26 ships npm 11)
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false # no cache in release builds
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify versions
+        run: node scripts/version.mjs check "${GITHUB_REF_NAME}"
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build --workspace packages/core --workspace packages/cli
+
+      - name: Publish to npm
+        run: npm publish --workspace packages/cli
+
+      # the same single file, for machines without access to the npm registry
+      - name: Attach the CLI to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          file="ado-releases-${GITHUB_REF_NAME#v}.mjs"
+          cp packages/cli/dist/cli.js "$file"
+          gh release upload "${GITHUB_REF_NAME}" "$file" --clobber
