@@ -1,5 +1,5 @@
 {
-  "name": "ado-releases",
+  "name": "ado-releases-monorepo",
   "private": true,
   "description": "GitHub-style releases for Azure DevOps repositories, stored in the project wiki, with a Renovate-compatible releases.json per package.",
   "license": "MPL-2.0",

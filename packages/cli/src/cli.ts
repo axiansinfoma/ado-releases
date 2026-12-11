@@ -6,6 +6,8 @@
  *   ado-releases publish --org <url> --project <p> --repository <r> --tag <t> [options]
  *   ado-releases backfill --org <url> --project <p> --repository <r> --prefix <tag prefix> [options]
  *
+ *   ado-releases --version
+ *
  * Authentication: ADO_TOKEN (Bearer, e.g. Entra or System.AccessToken) or ADO_PAT (personal access token).
  */
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -21,10 +23,15 @@ import {
   WikiStore,
 } from '@ado-releases/core';
 
+/** Version of the package, compiled in by scripts/build.mjs. */
+declare const __CLI_VERSION__: string;
+const VERSION = typeof __CLI_VERSION__ === 'string' ? __CLI_VERSION__ : 'dev';
+
 const USAGE = `Usage:
   ado-releases notes    --org URL --project P --repository R --tag T [--previous-tag T] [--path P]
   ado-releases publish  --org URL --project P --repository R --tag T [options]
   ado-releases backfill --org URL --project P --repository R --prefix PREFIX [options]
+  ado-releases --version
 
 Generate GitHub-style release notes for Azure DevOps tags and publish them to a project wiki
 (release pages + Renovate-compatible releases.json).
@@ -42,7 +49,10 @@ publish / backfill options:
   --package NAME        Package name (default: tag prefix, or the repository name for v-tags)
   --title TEXT          Release title (default: the version)
   --prerelease          Mark as pre-release (default: when the version has a pre-release part)
-  --create-tag-on SHA   Create the annotated tag on this commit if it does not exist
+  --create-tag-on SHA   Create the tag on this commit if it does not exist
+  --tag-type TYPE       Tag created with --create-tag-on: lightweight (default; the token needs
+                        Code read & write) or annotated (message = release title; needs Code manage,
+                        scope vso.code_manage)
   --wiki-project P      Project of the wiki (default: --project)
   --wiki NAME           Wiki repository (default: <wiki-project>.wiki)
   --wiki-branch B       Wiki branch (default: the wiki repository's default branch)
@@ -61,6 +71,18 @@ Example:
     --repository Images --tag tools/acme/v1.2.3 --path /src/tools/acme --dry-run --out ./out
 `;
 
+/**
+ * --tag-type: "lightweight" (default, like the Releases page) or "annotated". Creating an annotated
+ * tag needs the scope vso.code_manage, which a Code read & write token lacks. Only valid with
+ * --create-tag-on.
+ */
+function parseTagType(value: string | undefined, createTagOn: string | undefined): 'annotated' | 'lightweight' {
+  if (value !== undefined && createTagOn === undefined) fail('--tag-type needs --create-tag-on');
+  if (value === undefined || value === 'lightweight') return 'lightweight';
+  if (value === 'annotated') return 'annotated';
+  return fail(`--tag-type must be lightweight or annotated, not ${value}`);
+}
+
 function fail(message: string): never {
   process.stderr.write(`error: ${message}\n\n${USAGE}`);
   process.exit(2);
@@ -70,6 +92,10 @@ async function main(): Promise<void> {
   const [command, ...rest] = process.argv.slice(2);
   if (!command || command === '-h' || command === '--help') {
     process.stdout.write(USAGE);
+    return;
+  }
+  if (command === '-v' || command === '--version') {
+    process.stdout.write(`${VERSION}\n`);
     return;
   }
   const { values } = parseArgs({
@@ -86,6 +112,7 @@ async function main(): Promise<void> {
       title: { type: 'string' },
       prerelease: { type: 'boolean' },
       'create-tag-on': { type: 'string' },
+      'tag-type': { type: 'string' },
       'wiki-project': { type: 'string' },
       wiki: { type: 'string' },
       'wiki-branch': { type: 'string' },
@@ -148,11 +175,13 @@ async function main(): Promise<void> {
 
   if (command === 'publish') {
     const tag = values.tag ?? fail('--tag is required');
+    const tagType = parseTagType(values['tag-type'], values['create-tag-on']);
     const res = await publishRelease(client, store, {
       ...common,
       tag,
       previousTag: values['previous-tag'],
       createTagOnCommit: values['create-tag-on'],
+      tagType,
     });
     await report(res.files, values.out, values['dry-run']);
     process.stderr.write(

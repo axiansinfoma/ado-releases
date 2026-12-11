@@ -118,25 +118,32 @@ Define a custom datasource that reads a package's `releases.json` from the wiki 
 
 ## CLI
 
-Use the CLI to preview release notes and to backfill releases for tags that existed before you installed the extension. It needs Node.js 20 or later:
+Use the CLI to preview release notes, to publish a release from a script, and to backfill releases for tags that existed before you installed the extension. It is the npm package [`ado-releases`](https://www.npmjs.com/package/ado-releases) and needs Node.js 20 or later:
 
 ```sh
-git clone https://github.com/axiansinfoma/ado-releases.git && cd ado-releases
-npm ci && npm run build
+npm install --global ado-releases   # or run it without installing: npx ado-releases ...
 export ADO_TOKEN=...   # Microsoft Entra bearer token, or ADO_PAT=... for a personal access token
 
 # print the notes a tag would get
-node packages/cli/dist/cli.js notes --org https://dev.azure.com/myorg --project MyProject \
+ado-releases notes --org https://dev.azure.com/myorg --project MyProject \
   --repository MyRepo --tag tools/acme/v1.2.3 --path /src/tools/acme
 
 # plan a release without writing anything
-node packages/cli/dist/cli.js publish --org https://dev.azure.com/myorg --project MyProject \
+ado-releases publish --org https://dev.azure.com/myorg --project MyProject \
   --repository MyRepo --tag tools/acme/v1.2.3 --path /src/tools/acme --dry-run --out ./out
 
+# create the tag on a commit and publish the release
+ado-releases publish --org https://dev.azure.com/myorg --project MyProject \
+  --repository MyRepo --tag tools/acme/v1.2.3 --path /src/tools/acme --create-tag-on <commit>
+
 # publish releases for all existing tags of a package, oldest first, each dated by its tag
-node packages/cli/dist/cli.js backfill --org https://dev.azure.com/myorg --project MyProject \
+ado-releases backfill --org https://dev.azure.com/myorg --project MyProject \
   --repository MyRepo --prefix tools/acme --path /src/tools/acme
 ```
+
+`--create-tag-on` creates a lightweight tag, like the Releases page, which works with a token that has **Code (read & write)**. `--tag-type annotated` creates an annotated tag with the release title as its message; creating one needs **Code (full)** (scope `vso.code_manage`).
+
+Every GitHub release also carries the CLI as one file, `ado-releases-<version>.mjs`, for machines without access to the npm registry: `node ado-releases-<version>.mjs --help`. The CLI has the same version as the extension.
 
 `--help` lists all options.
 
