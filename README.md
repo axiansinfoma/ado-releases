@@ -141,6 +141,8 @@ ado-releases backfill --org https://dev.azure.com/myorg --project MyProject \
   --repository MyRepo --prefix tools/acme --path /src/tools/acme
 ```
 
+`--create-tag-on` creates a lightweight tag, like the Releases page, which works with a token that has **Code (read & write)**. `--tag-type annotated` creates an annotated tag with the release title as its message; creating one needs **Code (full)** (scope `vso.code_manage`).
+
 Every GitHub release also carries the CLI as one file, `ado-releases-<version>.mjs`, for machines without access to the npm registry: `node ado-releases-<version>.mjs --help`. The CLI has the same version as the extension.
 
 `--help` lists all options.

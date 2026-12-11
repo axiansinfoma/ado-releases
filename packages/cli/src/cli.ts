@@ -49,7 +49,10 @@ publish / backfill options:
   --package NAME        Package name (default: tag prefix, or the repository name for v-tags)
   --title TEXT          Release title (default: the version)
   --prerelease          Mark as pre-release (default: when the version has a pre-release part)
-  --create-tag-on SHA   Create the annotated tag on this commit if it does not exist
+  --create-tag-on SHA   Create the tag on this commit if it does not exist
+  --tag-type TYPE       Tag created with --create-tag-on: lightweight (default; the token needs
+                        Code read & write) or annotated (message = release title; needs Code manage,
+                        scope vso.code_manage)
   --wiki-project P      Project of the wiki (default: --project)
   --wiki NAME           Wiki repository (default: <wiki-project>.wiki)
   --wiki-branch B       Wiki branch (default: the wiki repository's default branch)
@@ -67,6 +70,18 @@ Example:
   ADO_TOKEN=... ado-releases publish --org https://dev.azure.com/myorg --project Proj \\
     --repository Images --tag tools/acme/v1.2.3 --path /src/tools/acme --dry-run --out ./out
 `;
+
+/**
+ * --tag-type: "lightweight" (default, like the Releases page) or "annotated". Creating an annotated
+ * tag needs the scope vso.code_manage, which a Code read & write token lacks. Only valid with
+ * --create-tag-on.
+ */
+function parseTagType(value: string | undefined, createTagOn: string | undefined): 'annotated' | 'lightweight' {
+  if (value !== undefined && createTagOn === undefined) fail('--tag-type needs --create-tag-on');
+  if (value === undefined || value === 'lightweight') return 'lightweight';
+  if (value === 'annotated') return 'annotated';
+  return fail(`--tag-type must be lightweight or annotated, not ${value}`);
+}
 
 function fail(message: string): never {
   process.stderr.write(`error: ${message}\n\n${USAGE}`);
@@ -97,6 +112,7 @@ async function main(): Promise<void> {
       title: { type: 'string' },
       prerelease: { type: 'boolean' },
       'create-tag-on': { type: 'string' },
+      'tag-type': { type: 'string' },
       'wiki-project': { type: 'string' },
       wiki: { type: 'string' },
       'wiki-branch': { type: 'string' },
@@ -159,11 +175,13 @@ async function main(): Promise<void> {
 
   if (command === 'publish') {
     const tag = values.tag ?? fail('--tag is required');
+    const tagType = parseTagType(values['tag-type'], values['create-tag-on']);
     const res = await publishRelease(client, store, {
       ...common,
       tag,
       previousTag: values['previous-tag'],
       createTagOnCommit: values['create-tag-on'],
+      tagType,
     });
     await report(res.files, values.out, values['dry-run']);
     process.stderr.write(
