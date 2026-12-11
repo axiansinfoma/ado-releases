@@ -47,7 +47,7 @@ Maintainers release from GitHub:
    - tests, builds and packages the extension;
    - publishes it to the Visual Studio Marketplace and waits up to 12 minutes for the Marketplace validation (a validation error fails the run; a validation that is still pending only warns);
    - attaches the `.vsix` to the release, also when the Marketplace publish fails or the release is a pre-release;
-   - in a separate job, publishes the CLI to npm as [`ado-releases`](https://www.npmjs.com/package/ado-releases) with a provenance attestation and attaches it to the release as `ado-releases-<version>.mjs` (not for pre-releases).
+   - in a separate job, publishes the CLI to npm as [`ado-releases`](https://www.npmjs.com/package/ado-releases) with a provenance attestation (not for pre-releases). Before that it attaches the CLI to the release as `ado-releases-<version>.mjs`, so the release carries it also when npm refuses the version.
 
    For a pre-release, the workflow publishes the dev extension instead (see below). Run it manually to package only (`dry_run`, the default) or to publish either channel without a release.
 
